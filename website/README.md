@@ -8,13 +8,22 @@ Built with [Astro](https://astro.build).
 
 ## Development
 
+Uses pnpm 12 (set in `packageManager`). `pnpm-workspace.yaml` sets `minimumReleaseAge: 1440`:
+pnpm installs only package versions that are at least 1 day old.
+
 ```sh
-npm install
-npm run dev
+pnpm install
+pnpm dev
 ```
 
 ## Build
 
 ```sh
-npm run build
+pnpm build
+```
+
+## Update dependencies
+
+```sh
+pnpm update --latest
 ```

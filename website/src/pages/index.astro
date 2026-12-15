@@ -56,7 +56,7 @@ import Layout from '../layouts/Layout.astro';
         <div class="showcase-item">
           <img src="/screenshot-notification.png" alt="Desktop notification showing new email from John Doe" loading="lazy" />
           <h3>Desktop notifications</h3>
-          <p>Dual system: tray popups and <code>notify-send</code> alerts with an action button to open Gmail directly.</p>
+          <p>One <code>notify-send</code> alert per new mail, with buttons to open it in Gmail or snooze.</p>
         </div>
         <div class="showcase-item">
           <img src="/screenshot-unread.png" alt="Email list popup with unread messages and delete buttons" loading="lazy" />
@@ -82,8 +82,8 @@ import Layout from '../layouts/Layout.astro';
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
           </div>
           <div>
-            <h3>Dual notifications</h3>
-            <p>Tray icon popups and system notifications via notify-send</p>
+            <h3>Desktop notifications</h3>
+            <p>System notifications via notify-send, with Open and Snooze buttons</p>
           </div>
         </div>
         <div class="feature-item">
@@ -146,7 +146,7 @@ import Layout from '../layouts/Layout.astro';
           </div>
           <div>
             <h3>Status badges</h3>
-            <p>Red dot for unread, orange for errors, blue for snooze</p>
+            <p>Blue dot for unread, orange "!" for errors, blue "Z" for snooze</p>
           </div>
         </div>
         <div class="feature-item">
@@ -212,7 +212,7 @@ import Layout from '../layouts/Layout.astro';
         </div>
         <div class="compat-pill">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a7 7 0 0 0-7 7c0 3 2 5 3 7h8c1-2 3-4 3-7a7 7 0 0 0-7-7z"/><path d="M9 22h6"/><path d="M9 18h6"/></svg>
-          Python 3.6+ / PyQt5
+          Rust / egui
         </div>
       </div>
     </div>
@@ -316,7 +316,7 @@ import Layout from '../layouts/Layout.astro';
         <a href="https://buymeacoffee.com/utajum" target="_blank" rel="noopener">Donate</a>
       </div>
       <p class="footer-credit">
-        Built with <a href="https://www.riverbankcomputing.com/software/pyqt/" target="_blank" rel="noopener">PyQt5</a>.
+        Built with <a href="https://www.rust-lang.org/" target="_blank" rel="noopener">Rust</a> and <a href="https://github.com/emilk/egui" target="_blank" rel="noopener">egui</a>.
       </p>
       <p class="footer-legal">
         "Gmail" and "Google Workspace" are trademarks of Google LLC. Not affiliated with or endorsed by Google.

@@ -1,14 +1,14 @@
 #!/bin/bash
 
 # Colors for messages
-GREEN='\033[0;32m'
-RED='\033[0;31m'
-BLUE='\033[0;34m'
-YELLOW='\033[0;33m'
-CYAN='\033[0;36m'
-WHITE='\033[1;37m'
-BOLD='\033[1;37m'
-NC='\033[0m' # No Color
+GREEN=$'\033[0;32m'
+RED=$'\033[0;31m'
+BLUE=$'\033[0;34m'
+YELLOW=$'\033[0;33m'
+CYAN=$'\033[0;36m'
+WHITE=$'\033[1;37m'
+BOLD=$'\033[1;37m'
+NC=$'\033[0m' # No Color
 CHECK_MARK="${GREEN}✓${NC}"
 CROSS_MARK="${RED}✗${NC}"
 
@@ -17,7 +17,8 @@ SCRIPT_DIR="$HOME/.local/bin"
 CONFIG_DIR="$HOME/.config/gmail-notifier"
 DESKTOP_FILE="$HOME/.config/autostart/gmail-notifier.desktop"
 SCRIPT_PATH="$SCRIPT_DIR/gmail-notifier"
-VENV_DIR="$CONFIG_DIR/venv"
+REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
+MIN_RUST="1.85"
 
 # Show banner
 show_banner() {
@@ -71,7 +72,7 @@ ${CYAN}EXAMPLES:${NC}
   $0 --remove        Uninstalls Gmail Notifier
 
 ${CYAN}NOTES:${NC}
-  - A Python virtual environment is used to avoid conflicts with the system
+  - The program is built from source with cargo (Rust $MIN_RUST or newer)
   - You need an app password for your Google account
   - You can find the application icon in the system tray
 EOF
@@ -79,8 +80,8 @@ EOF
 
 # Stop running Gmail Notifier processes
 stop_running_instances() {
-    # Use specific patterns to avoid killing unrelated processes
-    local patterns=("python.*gmail_notifier" "python.*gmail-notifier" "gmail-notifier$")
+    # Match only the program itself, not other command lines that contain its name
+    local patterns=("^([^ ]*/)?gmail-notifier( |$)")
     local found=0
     
     for pattern in "${patterns[@]}"; do
@@ -130,6 +131,38 @@ stop_running_instances() {
     fi
 }
 
+# True if rustc is at least $MIN_RUST
+rust_is_recent() {
+    local version
+    version=$(rustc --version 2>/dev/null | awk '{print $2}')
+    [ -n "$version" ] && [ "$(printf '%s\n%s\n' "$MIN_RUST" "$version" | sort -V | head -n1)" = "$MIN_RUST" ]
+}
+
+# Check the Rust toolchain, offer rustup if it is missing or too old
+check_rust() {
+    [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+    if command -v cargo &> /dev/null && rust_is_recent; then
+        printf "  %-20s ${CHECK_MARK} %s\n" "rust" "$(rustc --version | awk '{print $2}')"
+        return 0
+    fi
+    printf "  %-20s ${CROSS_MARK} %s\n" "rust" "Not found or older than $MIN_RUST"
+    echo
+    echo -e "${BLUE}Do you want to install Rust now with rustup (https://rustup.rs)? (y/n)${NC}"
+    read -r INSTALL_RUST
+    if [[ "$INSTALL_RUST" =~ ^[Yy]$ ]]; then
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+        . "$HOME/.cargo/env"
+        if command -v cargo &> /dev/null && rust_is_recent; then
+            echo -e "${GREEN}Rust installed successfully.${NC}"
+            return 0
+        fi
+        echo -e "${RED}Error installing Rust. Aborting.${NC}"
+        exit 1
+    fi
+    echo -e "${RED}Rust $MIN_RUST or newer is required to continue. Aborting.${NC}"
+    exit 1
+}
+
 # Uninstall function
 uninstall() {
     echo -e "${YELLOW}===== Uninstalling Gmail Notifier =====${NC}"
@@ -140,27 +173,12 @@ uninstall() {
     # Remove files and directories
     echo -e "${BLUE}Removing files...${NC}"
     
-    # Remove scripts
+    # Remove the program
     if [ -f "$SCRIPT_PATH" ]; then
         rm "$SCRIPT_PATH"
-        echo -e "  ${CHECK_MARK} Wrapper script removed"
+        echo -e "  ${CHECK_MARK} Program removed"
     else
-        echo -e "  ${CROSS_MARK} Wrapper script not found"
-    fi
-    
-    if [ -f "$CONFIG_DIR/gmail-notifier.py" ]; then
-        rm "$CONFIG_DIR/gmail-notifier.py"
-        echo -e "  ${CHECK_MARK} Main script removed"
-    else
-        echo -e "  ${CROSS_MARK} Main script not found"
-    fi
-    
-    # Remove package directory
-    if [ -d "$CONFIG_DIR/gmail_notifier" ]; then
-        rm -rf "$CONFIG_DIR/gmail_notifier"
-        echo -e "  ${CHECK_MARK} Package directory removed"
-    else
-        echo -e "  ${CROSS_MARK} Package directory not found"
+        echo -e "  ${CROSS_MARK} Program not found"
     fi
     
     # Remove desktop file
@@ -189,14 +207,6 @@ uninstall() {
             echo -e "  ${CHECK_MARK} Configuration directory removed"
         else
             echo -e "  ${CHECK_MARK} Configuration directory kept at $CONFIG_DIR"
-            
-            # Remove only the virtual environment
-            if [ -d "$VENV_DIR" ]; then
-                rm -rf "$VENV_DIR"
-                echo -e "  ${CHECK_MARK} Virtual environment removed"
-            else
-                echo -e "  ${CROSS_MARK} Virtual environment not found"
-            fi
         fi
     else
         echo -e "  ${CROSS_MARK} Configuration directory not found"
@@ -223,12 +233,12 @@ install() {
     # Detect package manager
     if command -v pacman &> /dev/null; then
         PKG_MANAGER="pacman"
-        DEPS=("python" "python-virtualenv" "python-pyqt5")
+        DEPS=("base-devel" "libnotify" "xdg-utils" "fontconfig" "libxkbcommon")
         CHECK_CMD="pacman -Q"
         INSTALL_CMD="sudo pacman -S --needed"
     elif command -v apt-get &> /dev/null; then
         PKG_MANAGER="apt"
-        DEPS=("python3" "python3-venv" "python3-pyqt5" "python3-dbus")
+        DEPS=("build-essential" "curl" "libnotify-bin" "xdg-utils" "fontconfig" "libxkbcommon0")
         CHECK_CMD="dpkg -l"
         INSTALL_CMD="sudo apt-get install -y"
     else
@@ -278,47 +288,41 @@ install() {
         echo -e "${GREEN}All dependencies are installed.${NC}"
     fi
 
+    # Check the Rust toolchain
+    echo
+    echo -e "${BLUE}Checking the Rust toolchain...${NC}"
+    check_rust
+    echo
+
     # Create installation directories
     echo -e "${BLUE}Creating installation directories...${NC}"
     mkdir -p "$SCRIPT_DIR"
     mkdir -p "$CONFIG_DIR"
     
-    # Copy the package directory to the configuration directory
-    echo -e "${BLUE}Copying application files...${NC}"
-    
-    # Remove old package directory if it exists (idempotent reinstall)
-    if [ -d "$CONFIG_DIR/gmail_notifier" ]; then
-        rm -rf "$CONFIG_DIR/gmail_notifier"
-        echo -e "  ${CHECK_MARK} Removed old package directory"
-    fi
-    
-    # Copy the gmail_notifier package
-    if [ -d "gmail_notifier" ]; then
-        cp -r gmail_notifier "$CONFIG_DIR/"
-        if [ $? -eq 0 ]; then
-            echo -e "  ${CHECK_MARK} Package directory copied to $CONFIG_DIR/gmail_notifier"
-        else
-            echo -e "  ${CROSS_MARK} Error copying the package directory"
-            exit 1
-        fi
-    else
-        echo -e "  ${CROSS_MARK} Package directory 'gmail_notifier' not found"
+    cd "$REPO_DIR" || exit 1
+    if [ ! -f "Cargo.toml" ]; then
+        echo -e "  ${CROSS_MARK} Cargo.toml not found"
         echo -e "${RED}Make sure you are running this script from the gmail-notifier directory.${NC}"
         exit 1
     fi
-    
-    # Remove old entry point if it exists
-    if [ -f "$CONFIG_DIR/gmail-notifier.py" ]; then
-        rm "$CONFIG_DIR/gmail-notifier.py"
-    fi
-    
-    # Copy the main entry point script
-    cp gmail-notifier.py "$CONFIG_DIR/gmail-notifier.py"
+
+    # Build the program
+    echo -e "${BLUE}Building Gmail Notifier (this can take a few minutes)...${NC}"
+    cargo build --release --locked
     if [ $? -eq 0 ]; then
-        echo -e "  ${CHECK_MARK} Entry point script copied to $CONFIG_DIR/gmail-notifier.py"
+        echo -e "  ${CHECK_MARK} Build finished"
     else
-        echo -e "  ${CROSS_MARK} Error copying the entry point script"
-        echo -e "${RED}Make sure the gmail-notifier.py file exists in the current directory.${NC}"
+        echo -e "  ${CROSS_MARK} Build failed"
+        exit 1
+    fi
+
+    # Install the program
+    echo -e "${BLUE}Copying application files...${NC}"
+    command install -m 755 target/release/gmail-notifier "$SCRIPT_PATH"
+    if [ $? -eq 0 ]; then
+        echo -e "  ${CHECK_MARK} Program installed at $SCRIPT_PATH"
+    else
+        echo -e "  ${CROSS_MARK} Error installing the program"
         exit 1
     fi
     
@@ -332,58 +336,6 @@ install() {
         fi
     else
         echo -e "  ${YELLOW}Gmail icon not found in assets/, notifications will use fallback icon${NC}"
-    fi
-    
-    # Create or update virtual environment
-    echo -e "${BLUE}Setting up Python virtual environment...${NC}"
-    
-    # Check if venv exists and is valid
-    if [ -f "$VENV_DIR/bin/python" ] && [ -f "$VENV_DIR/bin/pip" ]; then
-        echo -e "  ${CHECK_MARK} Virtual environment already exists"
-    else
-        # Remove broken venv if it exists
-        if [ -d "$VENV_DIR" ]; then
-            echo -e "  ${YELLOW}Removing broken virtual environment...${NC}"
-            rm -rf "$VENV_DIR"
-        fi
-        
-        # Create new venv
-        python -m venv "$VENV_DIR"
-        if [ $? -eq 0 ]; then
-            echo -e "  ${CHECK_MARK} Virtual environment created in $VENV_DIR"
-        else
-            echo -e "  ${CROSS_MARK} Error creating the virtual environment"
-            echo -e "${RED}Verify that python-virtualenv is installed correctly.${NC}"
-            exit 1
-        fi
-    fi
-    
-    # Install/upgrade dependencies in the virtual environment
-    echo -e "${BLUE}Installing dependencies in the virtual environment...${NC}"
-    "$VENV_DIR/bin/pip" install --upgrade pip -q
-    "$VENV_DIR/bin/pip" install --upgrade PyQt5 keyring -q
-    if [ $? -eq 0 ]; then
-        echo -e "  ${CHECK_MARK} Dependencies installed successfully"
-    else
-        echo -e "  ${CROSS_MARK} Error installing dependencies in the virtual environment"
-        exit 1
-    fi
-    
-    # Create wrapper script
-    echo -e "${BLUE}Creating startup script...${NC}"
-    cat > "$SCRIPT_PATH" << EOF
-#!/bin/bash
-source "$VENV_DIR/bin/activate"
-cd "$CONFIG_DIR"
-python -m gmail_notifier
-EOF
-    
-    chmod +x "$SCRIPT_PATH"
-    if [ $? -eq 0 ]; then
-        echo -e "  ${CHECK_MARK} Wrapper script created at $SCRIPT_PATH"
-    else
-        echo -e "  ${CROSS_MARK} Error creating the wrapper script"
-        exit 1
     fi
 
     # Create .desktop file for autostart

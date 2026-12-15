@@ -2,6 +2,7 @@
   "name": "gmail-notifier",
   "type": "module",
   "version": "1.0.0",
+  "packageManager": "pnpm@12.29.0",
   "description": "Gmail Notifier for KDE - lightweight system tray email notifier for Linux",
   "scripts": {
     "dev": "astro dev",
@@ -11,14 +12,14 @@
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/netlify": "6.6.4",
-    "astro": "5.17.2",
-    "zustand": "5.0.11"
+    "@astrojs/netlify": "8.2.15",
+    "astro": "7.5.1",
+    "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@astrojs/sitemap": "3.7.0",
-    "prettier": "3.8.1",
-    "typescript": "5.9.3"
+    "@astrojs/sitemap": "3.7.8",
+    "prettier": "3.10.3",
+    "typescript": "7.0.2"
   },
   "author": {
     "name": "utajum",
@@ -37,7 +38,7 @@
     "email",
     "system-tray",
     "notifications",
-    "pyqt5",
+    "rust",
     "desktop",
     "ubuntu"
   ]

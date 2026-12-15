@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/Ubuntu-E95420?style=for-the-badge&logo=ubuntu&logoColor=white" alt="Ubuntu"/>
     <img src="https://img.shields.io/badge/Arch_Linux-1793D1?style=for-the-badge&logo=arch-linux&logoColor=white" alt="Arch Linux"/>
     <img src="https://img.shields.io/badge/Gmail-D14836?style=for-the-badge&logo=gmail&logoColor=white" alt="Gmail"/>
-    <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python"/>
+    <img src="https://img.shields.io/badge/Rust-000000?style=for-the-badge&logo=rust&logoColor=white" alt="Rust"/>
   </p>
   <p>
     <a href="https://gmail-notifier.elevatech.xyz"><strong>gmail-notifier.elevatech.xyz</strong></a>
@@ -28,7 +28,7 @@
 
 ## ✨ Key Features
 
-- 🔔 **Dual notification system**: both tray icon popups and system notifications (via `notify-send`)
+- 🔔 **Desktop notifications**: one system notification per new mail (via `notify-send`), with Open and Snooze buttons
 - 🚀 **Lightweight and efficient**: uses minimal system resources
 - 🔐 **Secure authentication** using app passwords
 - 🔑 **Secure password storage**: uses system keyring instead of file-based encryption
@@ -68,9 +68,8 @@
 
 - **Linux**: Ubuntu/Debian or Arch Linux (or derivatives)
 - **KDE Plasma** 5.x or higher (other desktop environments may work)
-- **Python** 3.6 or higher
-- **pip** and **virtualenv**
-- **PyQt5**
+- **Rust** 1.85 or higher (the installer can install it with rustup)
+- **notify-send** (libnotify), **xdg-open** (xdg-utils), **fontconfig**
 - **Google Workspace** or **Gmail** account
 - **Two-step verification** enabled in your Google account
 
@@ -91,10 +90,10 @@ chmod +x installer-script.sh
 ```
 
 The installer will:
-1. Check and install the necessary dependencies
-2. Create a virtual environment for the required Python libraries
+1. Check and install the necessary dependencies (and Rust, if you agree)
+2. Build the program with `cargo build --release`
 3. Configure automatic startup with your KDE session
-4. Install the script and configuration files
+4. Install the program to `~/.local/bin/gmail-notifier` and the configuration files
 
 ### 3. Create an app password for Gmail
 
@@ -132,14 +131,15 @@ Gmail Notifier will start working immediately and an icon will appear in the sys
   - **Open Gmail Inbox**: Link at the top opens your full inbox.
 - **Double-click** on the icon: Instantly opens Gmail Inbox in your default browser.
 - **Right-click** on the icon: Shows a menu with options
+  - **Check Now**: Forces an immediate check for new emails
   - **Open Gmail**: Opens Gmail in your browser
-  - **Check now**: Forces an immediate check for new emails
-  - **Settings**: Opens the configuration dialog
-  - **Exit**: Closes the application
+  - **Snooze for 1 hour**: Pauses notifications (shows "Unsnooze" while active)
+  - **Configuration**: Opens the configuration dialog
+  - **Quit**: Closes the application
 
 ## ⚙️ Custom configuration
 
-You can reconfigure Gmail Notifier at any time by right-clicking the system tray icon and selecting "Settings".
+You can reconfigure Gmail Notifier at any time by right-clicking the system tray icon and selecting "Configuration".
 
 From the configuration dialog you can:
 - Change the Gmail account
@@ -174,9 +174,9 @@ This will remove all files and settings related to Gmail Notifier.
 - Verify that your KDE panel has the system tray applet enabled
 - Run `gmail-notifier` from the terminal to see possible errors
 
-### "externally-managed-environment" error
-- The installer creates a virtual environment to avoid this problem
-- If it persists, delete the environment and run the installer again
+### The build fails
+- Run `rustc --version`: Rust 1.85 or higher is required (`rustup update`)
+- Make sure a C compiler is installed (`base-devel` on Arch, `build-essential` on Ubuntu/Debian)
 
 ## 🛠️ Development
 
@@ -186,13 +186,13 @@ This is a fork of the original project, intended for further development and fea
 
 - **Multi-distro support**: Added Ubuntu/Debian support alongside Arch Linux
 - **Secure password storage**: Migrated from simple file encryption to system keyring
-- **Dual notifications**: Added system notifications via `notify-send` in addition to tray popups
+- **Desktop notifications**: System notifications via `notify-send`, with Open and Snooze buttons
 - **Test notification button**: Added ability to test notifications from the config dialog
 - **Start menu integration**: Installs a .desktop file in the applications menu
 - **English translation**: Translated UI and installer from Spanish to English
 - **Code cleanup**: Reformatted code and improved structure
 - **Clickable Notifications**: Notifications are now clickable and open Gmail directly.
-- **Improved Email Checking**: More efficient email fetching, limited to the last 24 hours.
+- **Improved Email Checking**: More efficient email fetching, limited to unread mail of the last 3 days.
 - **Responsive "Check Now"**: The "Check Now" feature is significantly more responsive.
 - **Smart Notification Grouping**: Prevents duplicate notifications and groups multiple new emails into a summary notification.
 - **Snooze Functionality**:
@@ -205,19 +205,40 @@ This is a fork of the original project, intended for further development and fea
   - **Click-to-Open**: Clicking anywhere else on the email opens the specific message thread in your web browser.
 - **Thread ID Fetching**: Now fetches Gmail Thread IDs to allow opening specific conversations directly from the email list.
 - **Double-Click Interaction**: Implemented custom click differentiation for single and double-click actions on the tray icon.
-- **Visual Status Badge**: System tray icon now displays a red dot badge when unread emails are present.
+- **Visual Status Badge**: System tray icon now displays a blue dot badge when unread emails are present.
 - **Immediate Startup Check**: Added a forced email check upon application launch for instant updates.
 - **Connection Error Indicator**: Displays an orange "!" badge on the tray icon if connection or credentials fail.
-
-
+- **Rust rewrite (2.0.0)**: The whole app is rewritten in Rust and replaces the Python/PyQt5 version.
+  - The tray process uses about 10 MB of RAM. Each window (popup, configuration, message box) runs as a short process, and its memory is freed when the window closes.
+  - Double-click on the tray icon also works on KDE Plasma (StatusNotifierItem).
+  - "Delete" finds the Gmail Trash folder in every Gmail language.
 
 ### Project structure
 ```
 gmail-notifier/
-├── gmail-notifier.py    # Main script
-├── installer-script.sh  # Installer/uninstaller
-├── README.md            # Documentation
-└── screenshots/         # Screenshots for documentation
++-- src/
+|   +-- main.rs          # Entry point, single-instance lock dialog
+|   +-- app.rs           # Main application (tray, notifications, popup, config)
+|   +-- checker.rs       # Mail check and delete over IMAP
+|   +-- imap.rs          # Small IMAP client (Gmail thread ids)
+|   +-- config.rs        # settings.json and system keyring
+|   +-- email_utils.rs   # Dedup and thread grouping
+|   +-- icon.rs          # Tray icon badges
+|   +-- notify.rs        # notify-send notifications
+|   +-- snooze.rs        # 1 hour snooze
+|   +-- tray.rs          # Tray icon and menu
+|   +-- ui/              # Popup, configuration dialog, message box (egui)
++-- installer-script.sh  # Installer/uninstaller
++-- README.md            # Documentation
++-- screenshots/         # Screenshots for documentation
++-- website/             # Project website (Astro)
+```
+
+### Build and test
+
+```bash
+cargo test
+cargo build --release
 ```
 
 ## ☕ Support

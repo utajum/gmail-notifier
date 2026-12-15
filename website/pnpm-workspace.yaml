@@ -1,0 +1,6 @@
+minimumReleaseAge: 1440
+
+# Prebuilt binaries come from optional packages; their install scripts are not needed.
+allowBuilds:
+  esbuild: false
+  sharp: false

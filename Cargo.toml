@@ -1,0 +1,30 @@
+[package]
+name = "gmail-notifier"
+version = "2.0.0"
+edition = "2024"
+description = "Gmail Notifier for KDE - lightweight system tray email notifier for Linux"
+license = "CC-BY-4.0"
+
+[dependencies]
+anyhow = "1.0.105"
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+eframe = { version = "0.38.0", default-features = false, features = ["glow", "wayland", "x11", "default_fonts", "system_fonts", "clipboard"] }
+imap-proto = "0.17.0"
+keyring = "4.2.0"
+ksni = "0.3.8"
+mail-parser = "1.0.4"
+nom = "8"
+rustls = "0.23"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tiny-skia = "0.12.0"
+tokio = { version = "1.54.1", features = ["rt", "macros", "time", "net", "io-util", "sync", "process"] }
+tokio-rustls = "0.26.6"
+webpki-roots = "1.0.12"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
