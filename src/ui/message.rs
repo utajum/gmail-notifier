@@ -136,14 +136,36 @@ impl eframe::App for MessageApp {
     }
 }
 
+/// Window height for the message, from one layout pass without a window.
+/// Wayland keeps a non-resizable window at its first size, so it must start right.
+fn fit_height(spec: &MessageSpec) -> f32 {
+    let ctx = egui::Context::default();
+    super::setup_fonts(&ctx);
+    let input = egui::RawInput {
+        screen_rect: Some(egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            Vec2::new(WIDTH, 1000.0),
+        )),
+        ..Default::default()
+    };
+    let mut content = 0.0;
+    let _ = ctx.run_ui(input, |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
+            content = ui.vertical(|ui| body(ui, spec)).response.rect.height();
+        });
+    });
+    (content + 24.0).ceil().max(80.0)
+}
+
 pub fn run(spec: MessageSpec) -> eframe::Result {
     let title = if spec.title.is_empty() {
         crate::config::APP_NAME.to_string()
     } else {
         spec.title.clone()
     };
+    let height = fit_height(&spec);
     let viewport = egui::ViewportBuilder::default()
-        .with_inner_size([WIDTH, 140.0])
+        .with_inner_size([WIDTH, height])
         .with_resizable(false)
         .with_minimize_button(false)
         .with_maximize_button(false);
@@ -156,8 +178,26 @@ pub fn run(spec: MessageSpec) -> eframe::Result {
             Ok(Box::new(MessageApp {
                 spec,
                 done: false,
-                height: 140.0,
+                height,
             }))
         }),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn height_fits_the_text() {
+        let delete = MessageSpec {
+            text: "Are you sure you want to delete this thread?".into(),
+            buttons: vec!["Yes".into(), "No".into()],
+            ..Default::default()
+        };
+        let one_line = fit_height(&delete);
+        let long = fit_height(&MessageSpec::ok(MsgIcon::Warning, "", &"word ".repeat(150)));
+        assert!(one_line < 100.0, "{one_line}");
+        assert!(long > one_line + 100.0, "{long}");
+    }
 }
